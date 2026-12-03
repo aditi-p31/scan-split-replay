@@ -1,0 +1,32 @@
+name: Operator pilot feedback
+description: Share aggregate results from using Scan Split Replay on your own batches.
+title: "Operator pilot feedback"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Share aggregate counts only. Keep documents, screenshots, page text, filenames, identifiers and contact details local.
+  - type: textarea
+    id: workload
+    attributes:
+      label: What did you run?
+      description: Give the number of batches and pages, a general description of the paperwork, and your usual splitting or review workflow.
+      placeholder: "Batches: … | Pages: … | Type of paperwork: … | Usual workflow: …"
+  - type: textarea
+    id: outcomes
+    attributes:
+      label: What corrections were needed?
+      description: Name the method and give extra cuts and missed starts, or the number of completely correct batches out of the total. Include the same counts for your usual workflow if available.
+  - type: dropdown
+    id: repeat_use
+    attributes:
+      label: Did you run the replay again on a later batch?
+      options:
+        - "Yes"
+        - "No"
+        - "No later batch yet"
+  - type: textarea
+    id: burden
+    attributes:
+      label: What kept taking time?
+      description: Describe a recurring failure or review step. If you timed it, give minutes and the number of batches covered.

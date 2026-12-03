@@ -1,0 +1,31 @@
+The replay software evaluates Nutrient doc-split-v1. The model, its numerical parameters, CRF, and confidence calibration are Nutrient’s work. The new code runs and measures that checkpoint. Weights are downloaded separately under the model’s Apache-2.0 license.
+https://huggingface.co/nutrientdocs/doc-split-v1/tree/dccadc69dd4ae69c63f42aa6715f249c6e5e6cf8
+
+The optional Tobacco800 predictor uses the TurboPSS 0.1.1 implementation and a third-party VGG16 checkpoint. Install that package and obtain the weights separately. The public example builder uses IRS sample notices and checks their published files against the evaluation copies. No model weights or source documents are bundled with the replay code.
+https://pypi.org/project/turbopss/0.1.1/
+https://www.irs.gov/downloads/notices
+
+The PaperlessSplit export adapter follows the 0.2.0 state, editing, and import behavior. The source project uses the following license.
+https://github.com/Eckham/paperless-split/tree/8900c51e64882d4220df4060fcf3bc3e5c673bb9
+
+MIT License
+
+Copyright (c) 2026 André Hopf
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -1,0 +1,44 @@
+slice,model,source,pages,batches,exact_batches,docs,exact_docs,starts,tp,fp,fn,edits,edits_excluding_ambiguous,f1,edits_per_100_pages
+main,no internal cuts,all,305,19,3,90,3,71,0,0,71,71,71,0.0,23.28
+main,every page,all,305,19,2,90,32,71,71,215,0,215,215,0.3978,70.49
+main,Nutrient image only,all,305,19,10,90,51,71,50,6,21,27,27,0.7874,8.85
+main,Nutrient image and text,all,305,19,10,90,50,71,49,6,22,28,28,0.7778,9.18
+main,Printed cues v1,all,305,19,3,90,3,71,3,0,68,68,68,0.0811,22.3
+main,Tobacco800 image,all,305,19,2,90,27,71,49,88,22,110,110,0.4712,36.07
+main,Papercut similarity,all,305,19,1,90,36,71,60,104,11,115,115,0.5106,37.7
+main,Papercut XGB,all,305,19,6,90,15,71,15,1,56,57,57,0.3448,18.69
+main,Printed cues v2,all,305,19,3,90,3,71,4,0,67,67,67,0.1067,21.97
+main,Printed cues v2 + image,all,305,19,10,90,54,71,52,6,19,25,25,0.8062,8.2
+main,Nutrient image INT8,all,305,19,4,90,11,71,7,0,64,64,64,0.1795,20.98
+fixture,no internal cuts,all,94,1,0,36,0,35,0,0,35,35,33,0.0,37.23
+fixture,every page,all,94,1,0,36,6,35,35,58,0,58,57,0.5469,61.7
+fixture,Nutrient image only,all,94,1,0,36,4,35,8,1,27,28,26,0.3636,29.79
+fixture,Nutrient image and text,all,94,1,0,36,4,35,7,1,28,29,27,0.3256,30.85
+fixture,Printed cues v1,all,94,1,0,36,32,35,33,0,2,2,1,0.9706,2.13
+fixture,Tobacco800 image,all,94,1,0,36,3,35,25,40,10,50,49,0.5,53.19
+fixture,Papercut similarity,all,94,1,0,36,3,35,9,2,26,28,26,0.3913,29.79
+fixture,Papercut XGB,all,94,1,0,36,0,35,0,0,35,35,33,0.0,37.23
+fixture,Printed cues v2,all,94,1,0,36,32,35,33,0,2,2,1,0.9706,2.13
+fixture,Printed cues v2 + image,all,94,1,0,36,31,35,33,1,2,3,1,0.9565,3.19
+fixture,Nutrient image INT8,all,94,1,0,36,1,35,4,0,31,31,29,0.2051,32.98
+irs,no internal cuts,all,38,4,0,15,0,11,0,0,11,11,11,0.0,28.95
+irs,every page,all,38,4,0,15,2,11,11,23,0,23,23,0.4889,60.53
+irs,Nutrient image only,all,38,4,0,15,2,11,11,23,0,23,23,0.4889,60.53
+irs,Nutrient image and text,all,38,4,0,15,2,11,11,23,0,23,23,0.4889,60.53
+irs,Printed cues v1,all,38,4,0,15,0,11,0,0,11,11,11,0.0,28.95
+irs,Tobacco800 image,all,38,4,3,15,12,11,11,3,0,3,3,0.88,7.89
+irs,Papercut similarity,all,38,4,0,15,2,11,3,3,8,11,11,0.3529,28.95
+irs,Papercut XGB,all,38,4,0,15,0,11,0,0,11,11,11,0.0,28.95
+irs,Printed cues v2,all,38,4,3,15,12,11,9,0,2,2,2,0.9,5.26
+irs,Printed cues v2 + image,all,38,4,3,15,12,11,11,5,0,5,5,0.8148,13.16
+irs,Nutrient image INT8,all,38,4,1,15,5,11,11,12,0,12,12,0.6471,31.58
+uk,no internal cuts,all,41,4,0,12,0,8,0,0,8,8,8,0.0,19.51
+uk,every page,all,41,4,0,12,0,8,8,29,0,29,29,0.3556,70.73
+uk,Nutrient image only,all,41,4,4,12,12,8,8,0,0,0,0,1.0,0.0
+uk,Nutrient image and text,all,41,4,4,12,12,8,8,0,0,0,0,1.0,0.0
+uk,Printed cues v1,all,41,4,0,12,0,8,0,0,8,8,8,0.0,19.51
+uk,Tobacco800 image,all,41,4,3,12,10,8,7,1,1,2,2,0.875,4.88
+uk,Papercut similarity,all,41,4,0,12,2,8,4,4,4,8,8,0.5,19.51
+uk,Papercut XGB,all,41,4,0,12,0,8,0,0,8,8,8,0.0,19.51
+uk,Printed cues v2,all,41,4,0,12,0,8,0,0,8,8,8,0.0,19.51
+uk,Printed cues v2 + image,all,41,4,4,12,12,8,8,0,0,0,0,1.0,0.0
