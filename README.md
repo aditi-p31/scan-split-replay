@@ -4,6 +4,12 @@ Maintained by Aditi Patodiya. [GitHub](https://github.com/aditi-p31) · [Hugging
 
 Measure how often a document splitter would disagree with the decisions you already made on your scanner batches. Replay runs on your CPU and prints aggregate counts. On four batches of IRS notices, Nutrient's open model added 23 extra cuts. On four batches of UK government letters it found every boundary exactly. [Pilot results](RESULTS.md) · [Nutrient model card](https://huggingface.co/nutrientdocs/doc-split-v1)
 
+## Try it on two scanner batches
+
+If you regularly feed mixed paperwork through a scanner, pick two consecutive batches you have already reviewed. Run the replay locally with your confirmed document starts. The printed-cue quick start below works with text or OCR and requires no model weights. [Download v0.1.0](https://github.com/aditi-p31/scan-split-replay/releases/download/v0.1.0/scan-split-replay.zip) · [See example results](https://huggingface.co/spaces/aditiPatodiya/scan-split-replay)
+
+How many extra cuts did the replay suggest, and how many document starts did it miss? If the same mistake happens in your usual workflow, tell us how much review it takes. If you run it on a later batch, you can update the same report. Keep PDFs, filenames and page text on your machine. [Share aggregate pilot results](https://github.com/aditi-p31/scan-split-replay/issues/new?template=operator-pilot.yml)
+
 ## Run with printed cues
 
 Use Python 3.11 from the folder containing the replay files. Rules-only mode checks printed page numbers and reference identifiers in the PDF's text layer. Its only Python dependency for PDFs with embedded text is PDFium through `pypdfium2`. It runs offline without downloading model weights.
