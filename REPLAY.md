@@ -1,6 +1,32 @@
 # Replay confirmed PaperlessSplit batches locally
 
-Use the read-only adapter with a deliberately copied export of already-imported batches from PaperlessSplit **0.2.0**, revision `8900c51e64882d4220df4060fcf3bc3e5c673bb9`. Run it on a trusted local machine only after obtaining permission to process the selected records. Export before the app's retention cleanup removes the batch. Copy the following files to a private directory outside any shared or synced folder. Preserve the names locally.
+Use the read-only adapter with a deliberately copied export of already-imported batches from PaperlessSplit **0.2.0**, revision `8900c51e64882d4220df4060fcf3bc3e5c673bb9`. Run it on a trusted local machine only after obtaining permission to process the selected records. Export before the app's retention cleanup removes the batch. Choose a private directory outside any shared or synced folder.
+
+## Start with two saved batches
+
+Find two consecutive imported batch IDs. Copy just `state.json` for each batch into `private-export/batches/<batch ID>/state.json`. The IDs are the 12 lowercase hexadecimal characters used for the app's batch directories. From the PaperlessSplit Compose directory, use the following commands with the default `paperless-split` service and `/data` mount. Replace both example IDs before running them.
+
+```sh
+umask 077
+pilot=$(mktemp -d "$HOME/split-pilot.XXXXXX")
+for id in 012345abcdef fedcba543210; do
+  mkdir -p "$pilot/batches/$id" || exit 1
+  docker compose cp "paperless-split:/data/batches/$id/state.json" \
+    "$pilot/batches/$id/state.json" || exit 1
+done
+```
+
+From the replay package directory, use Python 3.9 or newer. The state-only check uses the Python standard library and reads just the selected state files. It scores the workflow's saved suggestions against the confirmed boundaries on eligible batches.
+
+```sh
+python3 replay_local.py --confirmed-local-export "$pilot" --state-only > "$pilot/counts.json"
+```
+
+Check `paired_baseline.eligible_batches`, `ineligible_counts`, and `stored_suggestion` in `counts.json`. The report marks `state_only` as true and sets `replay_image_px` and `offline_teacher` to null. If neither batch is eligible, `stored_suggestion` is also null. Use the aggregate counts when reporting results. Keep `state.json` private because it contains local review metadata.
+
+## Add preview validation or image inference
+
+Copy the preview files for the same batches to this layout, preserving exact names.
 
 ```text
 private-export/
@@ -15,7 +41,7 @@ private-export/
 
 Include `large_raw` files where the page has nonzero `skew` and the operator switched `deskew` off. These are the pinned app's AI input previews. The app writes the edited reading order and frozen imported document groups in `state.json`. A finished document PDF alone cannot reconstruct that lineage. [Pinned state and grouping](https://github.com/Eckham/paperless-split/blob/8900c51e64882d4220df4060fcf3bc3e5c673bb9/app/models.py) · [Pinned analysis reset and rendering](https://github.com/Eckham/paperless-split/blob/8900c51e64882d4220df4060fcf3bc3e5c673bb9/app/jobs.py)
 
-Both commands require Python 3.9+ and Pillow. Replay also requires NumPy, ONNX Runtime, and three already downloaded files from Nutrient doc-split-v1 revision `dccadc69dd4ae69c63f42aa6715f249c6e5e6cf8` in one directory: `image_model.onnx`, `head.onnx`, and `crf.json`. Provide `--teacher-python` if that model environment uses a different executable. [Nutrient model snapshot](https://huggingface.co/nutrientdocs/doc-split-v1/tree/dccadc69dd4ae69c63f42aa6715f249c6e5e6cf8)
+Both commands below require Python 3.9+ and Pillow. Replay also requires NumPy, ONNX Runtime, and three already downloaded files from Nutrient doc-split-v1 revision `dccadc69dd4ae69c63f42aa6715f249c6e5e6cf8` in one directory: `image_model.onnx`, `head.onnx`, and `crf.json`. Provide `--teacher-python` if that model environment uses a different executable. [Nutrient model snapshot](https://huggingface.co/nutrientdocs/doc-split-v1/tree/dccadc69dd4ae69c63f42aa6715f249c6e5e6cf8)
 
 ```bash
 python replay_local.py \
@@ -34,4 +60,4 @@ Blank and manually deleted pages are omitted using the confirmed review marks. S
 
 Each otherwise replayable batch that fails pairing contributes one reason to `ineligible_counts`. `--validate-only` reports stored-suggestion counts against reviewed boundaries and leaves the offline teacher comparison null. With inference enabled, both nested scores use exactly the eligible set. The export does not record the historical render size or all analysis settings. `replay_image_px` records the replay’s setting, so the comparison measures the saved workflow and local replay on matched pages without claiming identical historical pixels or windowing. [Pinned analyzer settings use](https://github.com/Eckham/paperless-split/blob/8900c51e64882d4220df4060fcf3bc3e5c673bb9/app/jobs.py#L413)
 
-The command makes no API calls, reads the copies without editing them, and outputs aggregate JSON counts only. Previews, the manifest and page-level predictions live in a private temporary directory that normal completion and handled errors remove. A forced interruption or machine crash can leave that directory behind. Use `TMPDIR` on private local storage if required. Check the counts for disclosure risk before sharing results from a very small or identifiable sample. State, scan images and model predictions should stay with the operator.
+The command makes no API calls, reads the copies without editing them, and outputs aggregate JSON counts only. In preview and image inference modes, prepared images, the manifest and any page-level predictions live in a private temporary directory that normal completion and handled errors remove. A forced interruption or machine crash can leave that directory behind. Use `TMPDIR` on private local storage if required. Check the counts for disclosure risk before sharing results from a very small or identifiable sample. State, scan images and model predictions should stay with the operator.

@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter
+from contextlib import nullcontext
 from dataclasses import dataclass
 import json
 import math
@@ -13,9 +14,6 @@ import sys
 from tempfile import TemporaryDirectory
 from typing import Optional
 import warnings
-
-from PIL import Image
-
 
 TEACHER = Path(__file__).with_name("teacher.py").resolve()
 BATCH_ID = re.compile(r"[0-9a-f]{12}")
@@ -115,7 +113,7 @@ class Page:
     def image_settings(self):
         return self.rotation, self.crop, self.skew, self.preview_kind(), self.stretch
 
-    def write_image(self, source, destination, long_edge):
+    def write_image(self, source, destination, long_edge, Image):
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             with Image.open(source, formats=["JPEG"]) as jpg:
@@ -244,11 +242,17 @@ def prepare(root, temporary, long_edge):
         no_split_retained_batches=0, single_retained_page_batches=0,
     )
     skipped = Counter()
-    manifest = temporary / "manifest.jsonl"
+    manifest = None
+    unreadable = (OSError, ValueError, OverflowError)
+    if temporary is not None:
+        from PIL import Image
+
+        manifest = temporary / "manifest.jsonl"
+        unreadable += (Image.DecompressionBombError, Image.DecompressionBombWarning)
     expected = {}
     stored = {}
     baseline_skipped = Counter()
-    with manifest.open("w", encoding="utf-8") as stream:
+    with (manifest.open("w", encoding="utf-8") if manifest else nullcontext()) as stream:
         for source in sorted(directory.iterdir()):
             if not BATCH_ID.fullmatch(source.name):
                 continue
@@ -257,26 +261,26 @@ def prepare(root, temporary, long_edge):
                 batch_dir = source.resolve(strict=True)
                 require(batch_dir == source and batch_dir.is_dir(), "unsafe_file")
                 state, pages, candidates, starts, removals = load_batch(batch_dir)
-                # Publish rows only after the complete batch has been prepared.
                 key = f"batch-{len(expected) + 1:05d}"
-                rows = []
-                labels = []
-                for position, page in enumerate(candidates, 1):
-                    image = temporary / f"{key}-{position}.jpg"
-                    page.write_image(page.preview_path(batch_dir), image, long_edge)
-                    rows.append({
-                        "batch": key, "page": position, "image": str(image), "text": "",
-                        "start": None, "source": "local-confirmed-export",
-                    })
-                    labels.append(None if page.removed else page.id in starts)
+                if stream is not None:
+                    rows = []
+                    for position, page in enumerate(candidates, 1):
+                        image = temporary / f"{key}-{position}.jpg"
+                        page.write_image(page.preview_path(batch_dir), image, long_edge, Image)
+                        rows.append({
+                            "batch": key, "page": position, "image": str(image), "text": "",
+                            "start": None, "source": "local-confirmed-export",
+                        })
             except Unsupported as exc:
                 skipped[str(exc)] += 1
                 continue
-            except (OSError, ValueError, OverflowError, Image.DecompressionBombError,
-                    Image.DecompressionBombWarning):
+            except unreadable:
                 skipped["unreadable_export"] += 1
                 continue
-            stream.writelines(json.dumps(row) + "\n" for row in rows)
+            if stream is not None:
+                # Publish rows only after the complete batch has been prepared.
+                stream.writelines(json.dumps(row) + "\n" for row in rows)
+            labels = [None if page.removed else page.id in starts for page in candidates]
             expected[key] = labels
             try:
                 stored[key] = stored_boundaries(state, pages)
@@ -340,33 +344,38 @@ def main():
     parser.add_argument("--confirmed-local-export", type=Path, required=True)
     parser.add_argument("--model-dir", type=Path)
     parser.add_argument("--teacher-python", default=sys.executable)
-    parser.add_argument("--validate-only", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--validate-only", action="store_true")
+    mode.add_argument("--state-only", action="store_true",
+                      help="Score stored suggestions from state.json without reading page images")
     parser.add_argument("--image-px", type=int, default=1000)
     parser.add_argument("--tau", type=float, default=0.5)
     parser.add_argument("--threads", type=int, default=4)
     args = parser.parse_args()
     if args.image_px < 1 or args.threads < 1 or not 0 <= args.tau <= 1:
         parser.error("image size and thread count must be positive, and tau must be in [0, 1]")
-    if not args.validate_only and (
+    if args.state_only and args.model_dir is not None:
+        parser.error("--state-only does not use --model-dir")
+    if not (args.validate_only or args.state_only) and (
         args.model_dir is None or not all((args.model_dir / name).is_file() for name in ENGINE_FILES)
     ):
         parser.error("provide the complete, already downloaded local teacher snapshot")
 
     try:
         root = args.confirmed_local_export.resolve(strict=True)
-        with TemporaryDirectory(prefix="split-replay-") as workdir:
-            temporary = Path(workdir).resolve()
+        with (nullcontext() if args.state_only else TemporaryDirectory(prefix="split-replay-")) as workdir:
+            temporary = Path(workdir).resolve() if workdir is not None else None
             manifest, expected, totals, skipped, stored, baseline_skipped = prepare(root, temporary, args.image_px)
             matched = {key: expected[key] for key in stored}
             paired = {
                 "eligible_batches": len(matched),
                 "ineligible_prepared_batches": sum(baseline_skipped.values()),
                 "ineligible_counts": dict(baseline_skipped),
-                "replay_image_px": args.image_px,
+                "replay_image_px": None if args.state_only else args.image_px,
                 "stored_suggestion": score(stored, matched) if matched else None,
                 "offline_teacher": None,
             }
-            if expected and not args.validate_only:
+            if expected and not (args.validate_only or args.state_only):
                 results_path = run_teacher(
                     args.teacher_python, args.model_dir.resolve(), manifest, temporary, args.tau, args.threads
                 )
@@ -374,11 +383,17 @@ def main():
                 totals.update(score(predictions, expected))
                 if matched:
                     paired["offline_teacher"] = score(predictions, matched)
-            print(json.dumps({**totals, "skipped_batches": sum(skipped.values()),
-                              "skip_counts": dict(skipped), "paired_baseline": paired}, sort_keys=True))
+            report = {**totals, "skipped_batches": sum(skipped.values()),
+                      "skip_counts": dict(skipped), "paired_baseline": paired}
+            if args.state_only:
+                report["state_only"] = True
+            print(json.dumps(report, sort_keys=True))
     except KeyboardInterrupt:
         print("Replay interrupted.", file=sys.stderr)
         return 130
+    except ImportError:
+        print("Image validation and replay require Pillow. See the replay guide for setup.", file=sys.stderr)
+        return 2
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError, RuntimeError):
         print("Replay failed. Check the export layout, local model snapshot, and teacher environment.", file=sys.stderr)
         return 2

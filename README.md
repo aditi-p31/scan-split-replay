@@ -6,9 +6,11 @@ Measure how often a document splitter would disagree with the decisions you alre
 
 ## Try it on two scanner batches
 
-If you regularly feed mixed paperwork through a scanner, pick two consecutive batches you have already reviewed. Run the replay locally with your confirmed document starts. The printed-cue quick start below works with text or OCR and requires no model weights. [Download v0.1.0](https://github.com/aditi-p31/scan-split-replay/releases/download/v0.1.0/scan-split-replay.zip) · [See example results](https://huggingface.co/spaces/aditiPatodiya/scan-split-replay)
+Choose two consecutive batches you have already reviewed. If you kept the splitter's original suggestions, you can compare them with your confirmed starts in a browser. Enter just the page numbers. The result shows which cuts were extra, which starts were missed, and how many batches matched exactly. Use original PDF positions and keep the same page order for both lists. [Compare cuts in the browser](https://aditipatodiya-scan-split-replay.static.hf.space/#check-batch)
 
-How many extra cuts did the replay suggest, and how many document starts did it miss? If the same mistake happens in your usual workflow, tell us how much review it takes. If you run it on a later batch, you can update the same report. Keep PDFs, filenames and page text on your machine. [Share aggregate pilot results](https://github.com/aditi-p31/scan-split-replay/issues/new?template=operator-pilot.yml)
+The release also includes `check-batch.html` for offline use. For PaperlessSplit 0.2.0, the state-only check reads the two saved batch records and computes these counts locally with Python's standard library. For other PDFs, the printed-cue and image modes below can generate predictions. [PaperlessSplit instructions](REPLAY.md#start-with-two-saved-batches) · [Download v0.2.0](https://github.com/aditi-p31/scan-split-replay/releases/download/v0.2.0/scan-split-replay.zip)
+
+What mistake kept taking time to correct? If you choose to share your results, include the splitter name, aggregate counts, and review time if measured. Tell us if you used it on a later batch. Keep scans, filenames, document text, and batch records on your machine. [Operator feedback form](https://github.com/aditi-p31/scan-split-replay/issues/new?template=operator-pilot.yml)
 
 ## Run with printed cues
 

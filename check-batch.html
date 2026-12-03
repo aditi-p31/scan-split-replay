@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Scan Split Replay</title>
+<style>
+:root{color-scheme:light; font-family:"DM Sans",system-ui,sans-serif; color:#172f2a;background:#f6f7f3}
+*{box-sizing:border-box}body{margin:0;border-top:5px solid #23604f}main{max-width:880px;margin:auto;padding:clamp(20px,5vw,60px) 20px}
+h1{font-family:"Instrument Serif",Georgia,serif;font-size:clamp(2.2rem,6vw,3.8rem);font-weight:500;letter-spacing:-.045em;margin:0}
+p{line-height:1.55}.intro{max-width:62ch}.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+button,select,a.download{font:inherit;border-radius:5px;padding:10px 14px}button,select{border:1px solid #768a80;background:#fff;color:#173a30}button,a.download{cursor:pointer}
+a.download{color:white;background:#174e3e;text-decoration:none}button:hover,select:hover{background:#f0f4ee}
+:focus-visible{outline:3px solid #946200;outline-offset:3px}hr{margin:28px 0;border:0;border-top:1px solid #b6c4b9}
+label{display:block;font-weight:650;margin-bottom:6px}select{max-width:100%}
+#check-batch{margin:24px 0;scroll-margin-top:16px}h2{font-size:1.4rem;margin:0}fieldset{border:1px solid #b6c4b9;padding:12px;margin:14px 0;border-radius:5px}
+.entry-fields{display:grid;grid-template-columns:minmax(9rem,1fr) minmax(10rem,2fr) minmax(10rem,2fr);gap:12px}
+.entry-fields input{font:inherit;width:100%;padding:8px;border:1px solid #768a80;border-radius:4px}fieldset button{margin-top:10px}
+.outcome{background:#eaf0e9;padding:10px 14px;line-height:1.5;white-space:pre-wrap}
+@media(max-width:640px){.entry-fields{grid-template-columns:1fr}}
+small,.note{color:#42594f}.note{max-width:75ch;margin:8px 0;font-size:.92rem}.error{color:#8f2222}
+table{width:100%;border-collapse:collapse;margin-top:15px;background:#fff;font-variant-numeric:tabular-nums}
+th,td{padding:11px 9px;border-bottom:1px solid #d6dfd8;text-align:right}thead{background:#deebe1}
+th:first-child{text-align:left}tbody th{font-weight:500}caption{text-align:left;font-weight:650;padding:5px 0 9px}
+@media(max-width:540px){th,td{padding:8px 5px;font-size:.85rem}main{padding-inline:12px}}
+</style></head>
+<body><main><h1>Scan Split Replay</h1>
+<p class="intro">Compare how often offline splitters add an extra cut, miss a document start, or recover a whole stack correctly.</p>
+<div class="actions"><a id="download" class="download" href="scan-split-replay.zip" download rel="noreferrer">Download local replay</a><a id="download-mirror" href="scan-split-replay.zip" download hidden>Hugging Face mirror</a><button id="open" type="button">Open replay JSON</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+<p class="note">Open the aggregate JSON from <code>replay_pdf.py</code> or <code>replay_local.py</code>. Your report stays in this browser tab.</p>
+<p class="note"><a href="https://github.com/aditi-p31/scan-split-replay/issues/new?template=operator-pilot.yml" rel="noreferrer">Share aggregate pilot results</a> using the public GitHub form. Enter only counts you’re comfortable sharing publicly.</p>
+<p id="status" role="status" aria-live="polite"></p>
+<section id="check-batch" aria-labelledby="check-title">
+<h2 id="check-title">Check your splitter on a reviewed batch</h2>
+<p class="note">Use two consecutive batches if available. Enter PDF positions in their original order, counting the first page as 1. Use the suggestions saved before review and the starts you confirmed afterward. Both lists must refer to the same pages, including blanks. Only numbers are needed. They stay in this tab.</p>
+<label for="convention">How does your splitter report a cut?</label>
+<select id="convention"><option value="starts">Document starts on this page</option><option value="after">Split after this page (Paperless-gpt after_page)</option></select>
+<div id="batches"></div>
+<div class="actions"><button id="check" class="primary" type="button">Compare cuts</button><button id="add-batch" type="button">Add another batch</button></div>
+<p class="note">Enter page lists separated by commas or spaces. Confirmed starts always include 1. For “split after,” leave the suggestions empty if the splitter proposed keeping the whole batch together.</p>
+<p id="cut-status" role="status" aria-live="polite"></p>
+<div id="cut-result" hidden><p class="outcome" id="cut-total"></p><p class="note" id="cut-detail"></p><p class="note">To report a trial, share the totals, the splitter you used, and what you had to fix. Include review time if you measured it. <a href="https://huggingface.co/spaces/aditiPatodiya/scan-split-replay/discussions/1" rel="noreferrer">Pilot feedback thread</a></p></div>
+</section>
+<template id="batch-template"><fieldset><legend></legend><div class="entry-fields">
+<label>Pages in PDF<input type="text" inputmode="numeric" data-key="pages" placeholder="6" autocomplete="off" maxlength="12"></label>
+<label>Confirmed start pages<input type="text" data-key="confirmed" placeholder="1, 3, 5" autocomplete="off" spellcheck="false"></label>
+<label>Splitter suggestions<input type="text" data-key="suggested" placeholder="1, 3, 6" autocomplete="off" spellcheck="false"></label>
+</div><button type="button" data-key="remove">Remove batch</button></fieldset></template>
+<hr>
+<label for="set">Evaluation set</label><select id="set">
+<option value="main">Primary benchmark</option><option value="fixture">Bilingual office scan fixture</option>
+<option value="irs">US tax notices</option><option value="uk">UK government letters</option></select>
+<p class="note" id="context"></p>
+<p class="note" id="coverage" hidden></p>
+<table id="comparison" aria-describedby="definitions"><caption id="counts"></caption><thead><tr><th scope="col">Method</th><th scope="col">Extra cuts</th><th scope="col">Missed starts</th><th scope="col">Exact batches</th></tr></thead><tbody id="rows"></tbody></table>
+<p class="note" id="definitions">An exact batch matches every document start. Each batch’s required first page is excluded from the cut counts.</p>
+<noscript>Enable JavaScript to compare results or open a local report.</noscript>
+</main><script>
+"use strict";
+if (location.protocol === "https:" || location.protocol === "http:") {
+ const download = document.getElementById("download");
+ download.href = "https://github.com/aditi-p31/scan-split-replay/releases/download/v0.2.0/scan-split-replay.zip";
+ download.removeAttribute("download");
+ document.getElementById("download-mirror").hidden = false;
+} else if (location.protocol === "file:" && location.pathname.endsWith("/check-batch.html")) {
+ document.getElementById("download").hidden = true;
+}
+const benchmarks = {"main":{"pages":305,"batches":19,"starts":71,"rows":[["no internal cuts",0,71,3],["every page",215,0,2],["Nutrient image only",6,21,10],["Nutrient image and text",6,22,10],["Printed cues v1",0,68,3],["Tobacco800 image",88,22,2],["Papercut similarity",104,11,1],["Papercut XGB",1,56,6],["Printed cues v2",0,67,3],["Printed cues v2 + image",6,19,10],["Nutrient image INT8",0,64,4]]},"fixture":{"pages":94,"batches":1,"starts":35,"rows":[["no internal cuts",0,35,0],["every page",58,0,0],["Nutrient image only",1,27,0],["Nutrient image and text",1,28,0],["Printed cues v1",0,2,0],["Tobacco800 image",40,10,0],["Papercut similarity",2,26,0],["Papercut XGB",0,35,0],["Printed cues v2",0,2,0],["Printed cues v2 + image",1,2,0],["Nutrient image INT8",0,31,0]]},"irs":{"pages":38,"batches":4,"starts":11,"rows":[["no internal cuts",0,11,0],["every page",23,0,0],["Nutrient image only",23,0,0],["Nutrient image and text",23,0,0],["Printed cues v1",0,11,0],["Tobacco800 image",3,0,3],["Papercut similarity",3,8,0],["Papercut XGB",0,11,0],["Printed cues v2",0,2,3],["Printed cues v2 + image",5,0,3],["Nutrient image INT8",12,0,1]]},"uk":{"pages":41,"batches":4,"starts":8,"rows":[["no internal cuts",0,8,0],["every page",29,0,0],["Nutrient image only",0,0,4],["Nutrient image and text",0,0,4],["Printed cues v1",0,8,0],["Tobacco800 image",1,1,3],["Papercut similarity",4,4,0],["Papercut XGB",0,8,0],["Printed cues v2",0,8,0],["Printed cues v2 + image",0,0,4]]}};
+const details = {
+ main:"Selected OpenPSS and Nutrient our200 test streams with source boundary labels.",
+ fixture:"One synthetic German and English office packet scored against a visual review. We wrote the first printed-cue rule after seeing the packet. Blank-page and enclosure choices affect the counts.",
+ irs:"Four batches assembled from official IRS sample PDFs. The second printed-cue rule was developed after inspecting this set.",
+ uk:"Four batches of UK government correspondence, selected before testing the revised printed-cue rule. The original PDFs supply the boundary labels.",
+ local:"Aggregate counts from your local replay."
+};
+const allowed = new Map(Object.entries({
+ "no internal cuts":"No internal cuts","every page":"Every page","nutrient-image":"Nutrient image only",
+ "tobacco800-image":"Tobacco800 image","printed-cues":"Printed cues v2","printed-cues-and-image":"Printed cues v2 + image"
+}));
+const el = id => document.getElementById(id);
+const batches = el("batches"), convention = el("convention");
+function resetCutResult(){
+ el("cut-status").textContent=""; el("cut-result").hidden=true;
+ el("cut-detail").textContent=""; el("cut-total").textContent="";
+}
+function updateBatchLabels(){
+ const groups=Array.from(batches.children);
+ groups.forEach((group,index)=>{
+  group.querySelector("legend").textContent="Batch "+(index+1);
+  group.querySelector('[data-key="remove"]').hidden=groups.length===1;
+  group.querySelector('[data-key="suggested"]').placeholder=convention.value==="after" ? "2, 5" : "1, 3, 6";
+ });
+}
+function addBatch(){
+ const group=el("batch-template").content.firstElementChild.cloneNode(true);
+ group.querySelector('[data-key="remove"]').addEventListener("click",()=>{
+  group.remove(); updateBatchLabels(); resetCutResult(); el("add-batch").focus();
+ });
+ batches.append(group); updateBatchLabels(); resetCutResult(); return group;
+}
+function pageList(raw, size, isAfter){
+ const value=raw.trim();
+ if(!value && isAfter)return [];
+ if(!/^\d+(?:(?:\s*,\s*|\s+)\d+)*$/.test(value))throw Error("Use a list of page positions separated by spaces or commas.");
+ const numbers=value.split(/[\s,]+/).map(Number);
+ if(numbers.some((n,i)=>!Number.isSafeInteger(n)||n<1||n>(isAfter ? size-1 : size)||(i>0 && n<=numbers[i-1])))
+  throw Error("Use increasing positions within the batch. A split after the final page is outside the batch.");
+ if(!isAfter && numbers[0]!==1)throw Error("Start-page lists must begin with 1.");
+ return isAfter ? numbers.map(n=>n+1) : numbers.slice(1);
+}
+function compareCuts(){
+ resetCutResult();
+ let totalPages=0, extra=0, missed=0, exact=0;
+ const details=[];
+ for(const [i,group] of Array.from(batches.children).entries()){
+  const input=key=>group.querySelector('[data-key="'+key+'"]');
+  let field=input("pages");
+  try{
+   const raw=field.value.trim(), size=Number(raw);
+   if(!/^\d+$/.test(raw)||!Number.isSafeInteger(size)||size<1||!Number.isSafeInteger(totalPages+size))throw Error("Enter a positive whole number of PDF pages.");
+   field=input("confirmed"); const confirmed=new Set(pageList(field.value,size,false));
+   field=input("suggested"); const proposed=new Set(pageList(field.value,size,convention.value==="after"));
+   const extraStarts=[...proposed].filter(n=>!confirmed.has(n)), missingStarts=[...confirmed].filter(n=>!proposed.has(n));
+   totalPages+=size; extra+=extraStarts.length; missed+=missingStarts.length;
+   if(extraStarts.length===0 && missingStarts.length===0)exact++;
+   const describe=values=>values.length ? values.join(", ") : "none";
+   details.push("Batch "+(i+1)+" — extra starts at "+describe(extraStarts)+". Missed starts at "+describe(missingStarts)+".");
+  }catch(error){
+   el("cut-status").textContent="Batch "+(i+1)+", "+field.parentElement.firstChild.textContent.toLowerCase()+". "+error.message;
+   field.focus(); return;
+  }
+ }
+ el("cut-total").textContent="Pages: "+totalPages+" · Extra cuts: "+extra+" · Missed starts: "+missed+" · Exact batches: "+exact+" / "+details.length;
+ el("cut-detail").textContent=details.join(" "); el("cut-result").hidden=false;
+ el("cut-status").textContent="Comparison complete.";
+}
+addBatch();
+el("add-batch").addEventListener("click",()=>addBatch().querySelector("input").focus());
+el("check").addEventListener("click",compareCuts);
+batches.addEventListener("input",resetCutResult);
+convention.addEventListener("change",()=>{updateBatchLabels();resetCutResult()});
+const selector=el("set"), fileInput=el("file"), statusBox=el("status");
+function draw(){
+ const data=benchmarks[selector.value];
+ el("context").textContent=data.context || details[selector.value];
+ el("coverage").textContent=data.coverage || "";
+ el("coverage").hidden=!data.coverage;
+ el("comparison").hidden=!data.rows.length;
+ el("definitions").hidden=!data.rows.length;
+ el("counts").textContent=!data.rows.length ? "" : data.caption || (data.pages+" pages · "+data.batches+" "+(data.batches===1?"batch":"batches")+" · "+data.starts+" internal starts");
+ const body=el("rows"); body.replaceChildren();
+ for(const [name,fp,fn,exact] of data.rows){
+  const tr=body.insertRow(), title=document.createElement("th");
+  title.scope="row";title.textContent=name;tr.append(title);
+  for(const value of [fp,fn,exact+" / "+data.batches])tr.insertCell().textContent=value;
+ }
+}
+function count(value){
+ if(!Number.isSafeInteger(value)||value<0)throw Error();
+ return value;
+}
+function parsePaired(pair,stateOnly){
+ if(!pair||typeof pair!=="object"||Array.isArray(pair))throw Error();
+ const eligible=count(pair.eligible_batches), ineligible=count(pair.ineligible_prepared_batches);
+ const px=stateOnly ? null : count(pair.replay_image_px), reasons=pair.ineligible_counts;
+ if((stateOnly ? pair.replay_image_px!==null||pair.offline_teacher!==null : !px)||!reasons||typeof reasons!=="object"||Array.isArray(reasons)||
+    Object.values(reasons).reduce((sum,n)=>sum+count(n),0)!==ineligible)throw Error();
+ const data={batches:eligible,rows:[],coverage:eligible+" eligible batches · "+ineligible+
+  " ineligible prepared batches. "+(stateOnly ? "Scored from reviewed state files." :
+  "Offline replay render setting: "+px+" px. The stored workflow may have used different original render settings.")};
+ if(!eligible){
+  if(pair.stored_suggestion!==null||pair.offline_teacher!=null)throw Error();
+  data.context="No prepared batches had eligible stored suggestions. Paired scores are unavailable.";
+  return data;
+ }
+ const stored=pair.stored_suggestion, offline=pair.offline_teacher;
+ data.context=offline==null?"Validation only. The stored workflow was scored against confirmed retained pages. The offline image model was not scored on these batches.":
+  "Both methods were scored against the same confirmed retained pages. Removed pages are excluded.";
+ const methods=[["Stored workflow",stored]];
+ if(offline!=null)methods.push(["Offline image",offline]);
+ for(const [name,r] of methods){
+  if(!r||typeof r!=="object")throw Error();
+  for(const k of ["tp","fp","fn","tn","scored_batches","scored_boundary_positions","exact_retained_batches"])count(r[k]);
+  if(r.scored_batches!==eligible||r.exact_retained_batches>eligible||
+     r.tp+r.fp+r.fn+r.tn!==r.scored_boundary_positions||
+     eligible-r.exact_retained_batches>r.fp+r.fn||
+     ((r.fp+r.fn===0)!==(r.exact_retained_batches===eligible)))throw Error();
+  if(r.scored_boundary_positions!==stored.scored_boundary_positions||r.tp+r.fn!==stored.tp+stored.fn)throw Error();
+  data.rows.push([name,r.fp,r.fn,r.exact_retained_batches]);
+ }
+ data.caption=stored.scored_boundary_positions+" scored boundary positions · "+(stored.tp+stored.fn)+" internal starts";
+ return data;
+}
+function parseReport(text){
+ const report=JSON.parse(text);
+ if(report?.paired_baseline!==undefined){
+  if(report.results!==undefined)throw Error();
+  return parsePaired(report.paired_baseline, report.state_only===true);
+ }
+ if(!Array.isArray(report?.results)||!report.results.length||report.results.length>allowed.size)throw Error();
+ const data={rows:[]}, seen=new Set();
+ for(const r of report.results){
+  if(!r||!allowed.has(r.model)||seen.has(r.model))throw Error();
+  seen.add(r.model);
+  for(const k of ["fp","fn","pages","starts","batches","exact_batches"]){
+   if(!Number.isSafeInteger(r[k])||r[k]<0)throw Error();
+  }
+  if(r.batches<1||r.batches>r.pages||r.starts>r.pages-r.batches||r.fn>r.starts||
+     r.fp>r.pages-r.batches-r.starts||r.exact_batches>r.batches)throw Error();
+  for(const k of ["pages","batches","starts"]){
+   if(data[k]!==undefined&&data[k]!==r[k])throw Error();
+   data[k]=r[k];
+  }
+  data.rows.push([allowed.get(r.model),r.fp,r.fn,r.exact_batches]);
+ }
+ if(report.pages_with_text!==undefined){
+  const withText=count(report.pages_with_text);
+  if(withText>data.pages)throw Error();
+  data.coverage=withText+" of "+data.pages+" pages with text."+(withText===0?
+   " Printed cues had no page text to use.":"");
+ }
+ return data;
+}
+let request=0;
+el("open").addEventListener("click",()=>fileInput.click());
+fileInput.addEventListener("change",async()=>{
+ const selected=fileInput.files[0];if(!selected)return;
+ const current=++request; fileInput.value="";
+ try{
+  if(selected.size>1024*1024)throw Error();
+  const data=parseReport(await selected.text());if(current!==request)return;
+  benchmarks.local=data;
+  if(!selector.querySelector('[value="local"]'))selector.add(new Option("Your local replay","local"));
+  selector.value="local";draw();statusBox.className="";statusBox.textContent="Local report opened.";
+ }catch{
+  if(current!==request)return;
+  statusBox.className="error";statusBox.textContent="Could not open that report. Choose an aggregate JSON file from replay_pdf.py or replay_local.py under 1 MB.";
+ }
+});
+selector.addEventListener("change",()=>{statusBox.textContent="";draw()});
+draw();
+</script></body></html>
